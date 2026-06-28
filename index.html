@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+  <title>読書記録</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, 'Hiragino Sans', 'Noto Sans JP', sans-serif;
+      background: #f5f0eb;
+      color: #333;
+      min-height: 100vh;
+      padding-bottom: 80px;
+    }
+
+    header {
+      background: #5c4033;
+      color: white;
+      padding: 16px;
+      text-align: center;
+      font-size: 20px;
+      font-weight: bold;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: white;
+      display: flex;
+      border-top: 1px solid #ddd;
+      z-index: 100;
+    }
+
+    nav button {
+      flex: 1;
+      padding: 10px 4px 6px;
+      border: none;
+      background: none;
+      font-size: 11px;
+      color: #999;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+    }
+
+    nav button.active { color: #5c4033; }
+    nav button span.icon { font-size: 22px; }
+
+    .view { display: none; padding: 16px; }
+    .view.active { display: block; }
+
+    .card {
+      background: white;
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 12px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+    }
+
+    .btn {
+      display: block;
+      width: 100%;
+      padding: 14px;
+      border: none;
+      border-radius: 10px;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+      text-align: center;
+    }
+
+    .btn-primary { background: #5c4033; color: white; }
+    .btn-secondary { background: #e8e0d8; color: #5c4033; margin-top: 8px; }
+
+    input, select, textarea {
+      width: 100%;
+      padding: 12px;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      font-size: 16px;
+      margin-top: 6px;
+      background: white;
+    }
+
+    label { font-size: 13px; color: #666; display: block; margin-top: 12px; }
+
+    .search-bar { display: flex; gap: 8px; margin-bottom: 16px; }
+    .search-bar input { margin: 0; flex: 1; }
+    .search-bar button {
+      padding: 12px 16px;
+      background: #5c4033;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    .book-item { display: flex; gap: 12px; align-items: flex-start; }
+
+    .book-thumb {
+      width: 50px;
+      height: 70px;
+      object-fit: cover;
+      border-radius: 4px;
+      flex-shrink: 0;
+    }
+
+    .book-thumb-placeholder {
+      width: 50px;
+      height: 70px;
+      background: #e0d8d0;
+      border-radius: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+      flex-shrink: 0;
+    }
+
+    .book-info { flex: 1; }
+    .book-title { font-weight: bold; font-size: 15px; margin-bottom: 4px; }
+    .book-author { font-size: 13px; color: #666; }
+    .book-date { font-size: 12px; color: #999; margin-top: 4px; }
+    .book-genre {
+      display: inline-block;
+      background: #f0e8e0;
+      color: #5c4033;
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 10px;
+      margin-top: 4px;
+    }
+
+    #reader { width: 100%; border-radius: 12px; overflow: hidden; }
+
+    .alert {
+      padding: 12px 16px;
+      border-radius: 8px;
+      margin-bottom: 12px;
+      font-size: 14px;
+    }
+
+    .alert-success { background: #d4edda; color: #155724; }
+    .alert-warning { background: #fff3cd; color: #856404; }
+    .alert-danger { background: #f8d7da; color: #721c24; }
+    .alert-info { background: #d1ecf1; color: #0c5460; }
+
+    .stat-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 0;
+      border-bottom: 1px solid #f0e8e0;
+    }
+
+    .stat-row:last-child { border-bottom: none; }
+    .stat-name { font-size: 14px; }
+    .stat-count {
+      background: #5c4033;
+      color: white;
+      border-radius: 12px;
+      padding: 2px 10px;
+      font-size: 13px;
+      font-weight: bold;
+    }
+
+    .big-number {
+      font-size: 48px;
+      font-weight: bold;
+      color: #5c4033;
+      text-align: center;
+      padding: 8px 0;
+    }
+
+    .big-label { text-align: center; color: #666; font-size: 14px; }
+
+    .duplicate-warning {
+      background: #fff3cd;
+      border: 2px solid #ffc107;
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 12px;
+    }
+
+    .duplicate-warning h3 { color: #856404; margin-bottom: 8px; }
+
+    .loading { text-align: center; padding: 20px; color: #999; font-size: 14px; }
+
+    #setup-warning {
+      background: #fff3cd;
+      border: 1px solid #ffc107;
+      padding: 12px 16px;
+      font-size: 13px;
+      text-align: center;
+    }
+
+    h2 { font-size: 18px; margin-bottom: 12px; color: #5c4033; }
+    h3 { font-size: 16px; margin-bottom: 8px; }
+
+    .empty { text-align: center; padding: 40px 20px; color: #999; }
+    .empty .empty-icon { font-size: 48px; margin-bottom: 12px; }
+  </style>
+</head>
+<body>
+
+<div id="setup-warning" style="display:none">
+  Supabaseの設定が必要です。右下の設定ボタンを押してください。
+</div>
+
+<header>📚 読書記録</header>
+
+<!-- ホーム -->
+<div id="view-home" class="view active">
+  <div id="home-alert"></div>
+  <div class="card">
+    <h2>本を探す・確認する</h2>
+    <div class="search-bar">
+      <input type="text" id="search-input" placeholder="タイトルや著者名で検索" oninput="searchBooks()">
+    </div>
+    <div id="search-results"></div>
+  </div>
+  <div class="card">
+    <h2>最近読んだ本</h2>
+    <div id="recent-books"><div class="loading">読み込み中...</div></div>
+  </div>
+</div>
+
+<!-- スキャン -->
+<div id="view-scan" class="view">
+  <div class="card">
+    <h2>バーコードをスキャン</h2>
+    <p style="font-size:13px;color:#666;margin-bottom:12px">本の裏のバーコード（ISBN）にカメラを向けてください</p>
+    <div id="reader"></div>
+    <button class="btn btn-secondary" id="stop-scan-btn" onclick="stopScanner()" style="display:none">スキャン停止</button>
+    <button class="btn btn-primary" id="start-scan-btn" onclick="startScanner()">スキャン開始</button>
+  </div>
+
+  <div id="scan-result" style="display:none">
+    <div id="scan-duplicate-warning"></div>
+    <div class="card">
+      <div class="book-item" id="scan-book-preview"></div>
+      <hr style="margin:12px 0;border-color:#f0e8e0">
+      <label>ジャンル</label>
+      <select id="scan-genre">
+        <option value="">選択してください</option>
+        <option>小説（日本）</option>
+        <option>小説（海外）</option>
+        <option>ミステリー</option>
+        <option>歴史・時代小説</option>
+        <option>エッセイ・随筆</option>
+        <option>ノンフィクション</option>
+        <option>実用・ビジネス</option>
+        <option>料理・生活</option>
+        <option>健康・医療</option>
+        <option>その他</option>
+      </select>
+      <label>読んだ日</label>
+      <input type="date" id="scan-date">
+      <label>メモ（任意）</label>
+      <textarea id="scan-notes" rows="2" placeholder="感想など"></textarea>
+      <button class="btn btn-primary" onclick="saveScannedBook()" style="margin-top:16px">記録する</button>
+      <button class="btn btn-secondary" onclick="resetScan()">キャンセル</button>
+    </div>
+  </div>
+</div>
+
+<!-- 本棚 -->
+<div id="view-list" class="view">
+  <div style="margin-bottom:12px">
+    <div class="search-bar">
+      <input type="text" id="list-search" placeholder="タイトル・著者で絞り込み" oninput="filterList()">
+    </div>
+    <select id="list-genre-filter" onchange="filterList()" style="margin-top:0">
+      <option value="">すべてのジャンル</option>
+      <option>小説（日本）</option>
+      <option>小説（海外）</option>
+      <option>ミステリー</option>
+      <option>歴史・時代小説</option>
+      <option>エッセイ・随筆</option>
+      <option>ノンフィクション</option>
+      <option>実用・ビジネス</option>
+      <option>料理・生活</option>
+      <option>健康・医療</option>
+      <option>その他</option>
+    </select>
+  </div>
+  <div id="book-list"><div class="loading">読み込み中...</div></div>
+</div>
+
+<!-- 統計 -->
+<div id="view-stats" class="view">
+  <div class="card">
+    <h2>読書の記録</h2>
+    <div class="big-number" id="total-count">-</div>
+    <div class="big-label">冊読みました</div>
+  </div>
+  <div class="card">
+    <h2>よく読む著者</h2>
+    <div id="author-stats"><div class="loading">読み込み中...</div></div>
+  </div>
+  <div class="card">
+    <h2>ジャンル別</h2>
+    <div id="genre-stats"><div class="loading">読み込み中...</div></div>
+  </div>
+</div>
+
+<!-- 設定 -->
+<div id="view-settings" class="view">
+  <div class="card">
+    <h2>Supabase 設定</h2>
+    <p style="font-size:13px;color:#666;margin-bottom:12px">
+      supabase.com で無料アカウントを作成し、プロジェクトのURLとAPIキーを入力してください。
+    </p>
+    <label>Supabase URL</label>
+    <input type="text" id="sb-url" placeholder="https://xxxx.supabase.co">
+    <label>Supabase Anon Key</label>
+    <input type="text" id="sb-key" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...">
+    <button class="btn btn-primary" onclick="saveSettings()" style="margin-top:16px">保存して接続</button>
+    <div id="settings-status" style="margin-top:12px"></div>
+  </div>
+
+  <div class="card">
+    <h2>テーブル作成SQL</h2>
+    <p style="font-size:13px;color:#666;margin-bottom:8px">
+      Supabaseの「SQL Editor」に以下を貼り付けて実行してください：
+    </p>
+    <textarea rows="8" readonly style="font-size:11px;font-family:monospace;background:#f5f5f5">create table books (
+  id uuid default gen_random_uuid() primary key,
+  title text not null,
+  author text,
+  isbn text,
+  genre text,
+  thumbnail text,
+  read_date date default current_date,
+  notes text,
+  created_at timestamptz default now()
+);</textarea>
+  </div>
+</div>
+
+<!-- ナビ -->
+<nav>
+  <button class="active" onclick="showView('home')" id="nav-home">
+    <span class="icon">🏠</span>ホーム
+  </button>
+  <button onclick="showView('scan')" id="nav-scan">
+    <span class="icon">📷</span>スキャン
+  </button>
+  <button onclick="showView('list')" id="nav-list">
+    <span class="icon">📚</span>本棚
+  </button>
+  <button onclick="showView('stats')" id="nav-stats">
+    <span class="icon">📊</span>統計
+  </button>
+  <button onclick="showView('settings')" id="nav-settings">
+    <span class="icon">⚙️</span>設定
+  </button>
+</nav>
+
+<script>
+var db = null;
+var allBooks = [];
+var scanner = null;
+var scannedBookData = null;
+
+function initDb() {
+  var url = localStorage.getItem('sb_url');
+  var key = localStorage.getItem('sb_key');
+  if (url && key) {
+    db = window.supabase.createClient(url, key);
+    document.getElementById('sb-url').value = url;
+    document.getElementById('sb-key').value = key;
+    document.getElementById('setup-warning').style.display = 'none';
+    return true;
+  }
+  document.getElementById('setup-warning').style.display = 'block';
+  return false;
+}
+
+async function saveSettings() {
+  var url = document.getElementById('sb-url').value.trim();
+  var key = document.getElementById('sb-key').value.trim();
+  if (!url || !key) {
+    showSettingsStatus('URLとキーを入力してください', 'danger');
+    return;
+  }
+  localStorage.setItem('sb_url', url);
+  localStorage.setItem('sb_key', key);
+  db = window.supabase.createClient(url, key);
+  try {
+    var res = await db.from('books').select('id').limit(1);
+    if (res.error) throw res.error;
+    showSettingsStatus('接続成功！', 'success');
+    document.getElementById('setup-warning').style.display = 'none';
+    loadAllBooks();
+  } catch(e) {
+    showSettingsStatus('接続失敗：' + e.message, 'danger');
+  }
+}
+
+function showSettingsStatus(msg, type) {
+  document.getElementById('settings-status').innerHTML =
+    '<div class="alert alert-' + type + '">' + msg + '</div>';
+}
+
+function showView(name) {
+  document.querySelectorAll('.view').forEach(function(v) { v.classList.remove('active'); });
+  document.querySelectorAll('nav button').forEach(function(b) { b.classList.remove('active'); });
+  document.getElementById('view-' + name).classList.add('active');
+  document.getElementById('nav-' + name).classList.add('active');
+  if (name === 'list') renderList();
+  if (name === 'stats') renderStats();
+  if (name === 'home') renderRecent();
+  if (name !== 'scan') stopScanner();
+}
+
+async function loadAllBooks() {
+  if (!db) return;
+  var res = await db.from('books').select('*').order('read_date', { ascending: false });
+  if (!res.error) allBooks = res.data || [];
+  renderRecent();
+}
+
+function renderRecent() {
+  var el = document.getElementById('recent-books');
+  if (!db) {
+    el.innerHTML = '<div class="empty"><div class="empty-icon">⚙️</div>先に設定を完了してください</div>';
+    return;
+  }
+  var recent = allBooks.slice(0, 5);
+  if (recent.length === 0) {
+    el.innerHTML = '<div class="empty"><div class="empty-icon">📖</div>まだ記録がありません</div>';
+    return;
+  }
+  el.innerHTML = recent.map(bookCard).join('');
+}
+
+function searchBooks() {
+  var q = document.getElementById('search-input').value.trim();
+  var el = document.getElementById('search-results');
+  if (!q) { el.innerHTML = ''; return; }
+  var results = allBooks.filter(function(b) {
+    return (b.title || '').includes(q) || (b.author || '').includes(q);
+  });
+  if (results.length === 0) {
+    el.innerHTML = '<div class="alert alert-info">「' + q + '」は記録にありません。新しい本かもしれません。</div>';
+    return;
+  }
+  el.innerHTML = '<div class="alert alert-warning">⚠️ ' + results.length + '冊見つかりました（読んだことがあります）</div>' +
+    results.map(bookCard).join('');
+}
+
+function bookCard(b) {
+  var thumb = b.thumbnail
+    ? '<img class="book-thumb" src="' + b.thumbnail + '">'
+    : '<div class="book-thumb-placeholder">📕</div>';
+  return '<div class="card" style="margin-bottom:8px"><div class="book-item">' +
+    thumb +
+    '<div class="book-info">' +
+    '<div class="book-title">' + (b.title || '（タイトル不明）') + '</div>' +
+    '<div class="book-author">' + (b.author || '著者不明') + '</div>' +
+    (b.genre ? '<span class="book-genre">' + b.genre + '</span>' : '') +
+    '<div class="book-date">📅 ' + (b.read_date || '') + '</div>' +
+    '</div></div></div>';
+}
+
+function startScanner() {
+  document.getElementById('start-scan-btn').style.display = 'none';
+  document.getElementById('stop-scan-btn').style.display = 'block';
+  scanner = new Html5Qrcode('reader');
+  scanner.start(
+    { facingMode: 'environment' },
+    { fps: 10, qrbox: { width: 280, height: 120 } },
+    onScanSuccess,
+    function() {}
+  ).catch(function(err) {
+    alert('カメラを起動できませんでした: ' + err);
+    resetScanButtons();
+  });
+}
+
+function stopScanner() {
+  if (scanner) {
+    scanner.stop().catch(function() {});
+    scanner = null;
+  }
+  resetScanButtons();
+}
+
+function resetScanButtons() {
+  var s = document.getElementById('start-scan-btn');
+  var t = document.getElementById('stop-scan-btn');
+  if (s) s.style.display = 'block';
+  if (t) t.style.display = 'none';
+}
+
+async function onScanSuccess(isbn) {
+  stopScanner();
+  await lookupBook(isbn);
+}
+
+async function lookupBook(isbn) {
+  var resultEl = document.getElementById('scan-result');
+  var previewEl = document.getElementById('scan-book-preview');
+  var dupEl = document.getElementById('scan-duplicate-warning');
+
+  previewEl.innerHTML = '<div class="loading">本の情報を検索中...</div>';
+  resultEl.style.display = 'block';
+  dupEl.innerHTML = '';
+
+  var dups = allBooks.filter(function(b) { return b.isbn === isbn; });
+  if (dups.length > 0) {
+    dupEl.innerHTML = '<div class="duplicate-warning"><h3>⚠️ この本はすでに読んだことがあります！</h3>' +
+      '<div style="font-size:14px">「' + dups[0].title + '」を ' + dups[0].read_date + ' に記録しています。</div></div>';
+  }
+
+  try {
+    var res = await fetch('https://www.googleapis.com/books/v1/volumes?q=isbn:' + isbn);
+    var data = await res.json();
+    var book = data.items && data.items[0] && data.items[0].volumeInfo;
+
+    if (book) {
+      scannedBookData = {
+        title: book.title || '',
+        author: (book.authors || []).join('、'),
+        isbn: isbn,
+        thumbnail: (book.imageLinks && book.imageLinks.thumbnail
+          ? book.imageLinks.thumbnail.replace('http://', 'https://')
+          : '')
+      };
+    } else {
+      scannedBookData = { title: '', author: '', isbn: isbn, thumbnail: '' };
+    }
+
+    var thumb = scannedBookData.thumbnail
+      ? '<img class="book-thumb" src="' + scannedBookData.thumbnail + '">'
+      : '<div class="book-thumb-placeholder">📕</div>';
+
+    previewEl.innerHTML = thumb +
+      '<div class="book-info">' +
+      '<div class="book-title">' + (scannedBookData.title || 'タイトル不明') + '</div>' +
+      '<div class="book-author">' + (scannedBookData.author || '著者不明') + '</div>' +
+      '<div class="book-date">ISBN: ' + isbn + '</div>' +
+      '</div>';
+
+    if (!scannedBookData.title) {
+      previewEl.innerHTML += '<div style="width:100%;margin-top:12px">' +
+        '<label>タイトル（手入力）</label>' +
+        '<input type="text" id="manual-title" placeholder="本のタイトル">' +
+        '<label>著者（手入力）</label>' +
+        '<input type="text" id="manual-author" placeholder="著者名">' +
+        '</div>';
+    }
+  } catch(e) {
+    scannedBookData = { title: '', author: '', isbn: isbn, thumbnail: '' };
+    previewEl.innerHTML = '<div class="alert alert-warning">本の情報を取得できませんでした。手入力してください。</div>';
+  }
+
+  document.getElementById('scan-date').value = new Date().toISOString().split('T')[0];
+}
+
+async function saveScannedBook() {
+  if (!db) { alert('先に設定を完了してください'); return; }
+
+  var manualTitle = document.getElementById('manual-title');
+  var manualAuthor = document.getElementById('manual-author');
+
+  var book = {
+    title: (manualTitle ? manualTitle.value : '') || scannedBookData.title,
+    author: (manualAuthor ? manualAuthor.value : '') || scannedBookData.author,
+    isbn: scannedBookData.isbn,
+    thumbnail: scannedBookData.thumbnail,
+    genre: document.getElementById('scan-genre').value,
+    read_date: document.getElementById('scan-date').value,
+    notes: document.getElementById('scan-notes').value
+  };
+
+  if (!book.title) { alert('タイトルを入力してください'); return; }
+
+  var res = await db.from('books').insert([book]);
+  if (res.error) { alert('保存に失敗しました: ' + res.error.message); return; }
+
+  allBooks.unshift(book);
+  resetScan();
+  showView('home');
+  document.getElementById('home-alert').innerHTML =
+    '<div class="alert alert-success">「' + book.title + '」を記録しました！</div>';
+  setTimeout(function() { document.getElementById('home-alert').innerHTML = ''; }, 3000);
+}
+
+function resetScan() {
+  document.getElementById('scan-result').style.display = 'none';
+  document.getElementById('scan-book-preview').innerHTML = '';
+  document.getElementById('scan-duplicate-warning').innerHTML = '';
+  document.getElementById('scan-notes').value = '';
+  document.getElementById('scan-genre').value = '';
+  scannedBookData = null;
+}
+
+function renderList() {
+  filterList();
+}
+
+function filterList() {
+  var q = document.getElementById('list-search').value.toLowerCase();
+  var genre = document.getElementById('list-genre-filter').value;
+  var el = document.getElementById('book-list');
+
+  if (!db) {
+    el.innerHTML = '<div class="empty"><div class="empty-icon">⚙️</div>先に設定を完了してください</div>';
+    return;
+  }
+
+  var books = allBooks;
+  if (q) books = books.filter(function(b) {
+    return (b.title || '').toLowerCase().includes(q) || (b.author || '').toLowerCase().includes(q);
+  });
+  if (genre) books = books.filter(function(b) { return b.genre === genre; });
+
+  if (books.length === 0) {
+    el.innerHTML = '<div class="empty"><div class="empty-icon">📖</div>該当する本がありません</div>';
+    return;
+  }
+
+  el.innerHTML = '<div style="color:#666;font-size:13px;margin-bottom:8px">' + books.length + '冊</div>' +
+    books.map(bookCard).join('');
+}
+
+function renderStats() {
+  if (!db) return;
+  document.getElementById('total-count').textContent = allBooks.length;
+
+  var authorMap = {};
+  allBooks.forEach(function(b) {
+    if (b.author) authorMap[b.author] = (authorMap[b.author] || 0) + 1;
+  });
+  var authors = Object.entries(authorMap).sort(function(a, b) { return b[1] - a[1]; }).slice(0, 10);
+  document.getElementById('author-stats').innerHTML = authors.length
+    ? authors.map(function(e) {
+        return '<div class="stat-row"><span class="stat-name">' + e[0] + '</span><span class="stat-count">' + e[1] + '冊</span></div>';
+      }).join('')
+    : '<div class="empty">データなし</div>';
+
+  var genreMap = {};
+  allBooks.forEach(function(b) {
+    var g = b.genre || 'ジャンル未設定';
+    genreMap[g] = (genreMap[g] || 0) + 1;
+  });
+  var genres = Object.entries(genreMap).sort(function(a, b) { return b[1] - a[1]; });
+  document.getElementById('genre-stats').innerHTML = genres.length
+    ? genres.map(function(e) {
+        return '<div class="stat-row"><span class="stat-name">' + e[0] + '</span><span class="stat-count">' + e[1] + '冊</span></div>';
+      }).join('')
+    : '<div class="empty">データなし</div>';
+}
+
+initDb();
+loadAllBooks();
+</script>
+</body>
+</html>
